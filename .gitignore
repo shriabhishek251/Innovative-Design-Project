@@ -15,3 +15,15 @@ venv/
 
 # Data
 data/
+
+# Frontend & Tooling
+node_modules/
+frontend/dist/
+
+# Environment variants (keep template)
+.env.*
+!.env.example
+
+# Testing & Logs
+.pytest_cache/
+*.log
