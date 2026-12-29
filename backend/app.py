@@ -23,6 +23,12 @@ from flask import Flask, jsonify, request
 from sqlalchemy import create_engine, text
 from sqlalchemy.exc import OperationalError
 
+try:
+    from dotenv import load_dotenv
+    load_dotenv()
+except ImportError:
+    pass
+
 app = Flask(__name__)
 
 try:
@@ -69,7 +75,7 @@ def database_unreachable(e):
 @app.route("/")
 def index():
     return jsonify({"service": "GridSight API",
-                    "endpoints": ["/health", "/forecast?horizon=7", "/segments", "/anomalies"]})
+                    "endpoints": ["/health", "/forecast?horizon=7", "/segments", "/anomalies", "/report"]})
 
 # ---------------------------------------------------------------- /health
 @app.route("/health")
@@ -210,7 +216,64 @@ def anomalies():
     })
 
 
-# Part 10 will add POST /hardware-reading here, and Part 8 (Member 3) adds /report.
+# ---------------------------------------------------------------- /report
+try:
+    from backend.genai_report import generate_report
+except ImportError:
+    from genai_report import generate_report
+
+
+@app.route("/report")
+def report():
+    with app.test_client() as client:
+        forecast_resp = client.get("/forecast?horizon=7")
+        segments_resp = client.get("/segments")
+        anomalies_resp = client.get("/anomalies")
+
+    for name, resp in (
+        ("forecast", forecast_resp),
+        ("segments", segments_resp),
+        ("anomalies", anomalies_resp),
+    ):
+        if resp.status_code != 200:
+            detail = resp.get_json(silent=True) or {}
+            reason = detail.get("error", f"HTTP {resp.status_code}")
+            return jsonify({"error": f"Failed to collect {name} data for report: {reason}"}), 503
+
+    forecast_data = forecast_resp.get_json()
+    segments_data = segments_resp.get_json()
+    anomalies_data = anomalies_resp.get_json()
+
+    metrics = {
+        "forecast": forecast_data,
+        "segments": segments_data,
+        "anomalies": anomalies_data,
+    }
+    result = generate_report(metrics)
+
+    predictions = forecast_data.get("predictions") or []
+    if predictions:
+        date_range = f"{predictions[0]['date']} to {predictions[-1]['date']}"
+    else:
+        date_range = "unknown"
+
+    with engine.begin() as conn:
+        conn.execute(
+            text(
+                "INSERT INTO reports (date_range, generated_text, source_metrics_json) "
+                "VALUES (:date_range, :generated_text, CAST(:source_metrics_json AS JSONB))"
+            ),
+            {
+                "date_range": date_range[:50],
+                "generated_text": result["text"],
+                "source_metrics_json": json.dumps(metrics),
+            },
+        )
+
+    return jsonify(result)
+
+
+# Part 10 will add POST /hardware-reading here.
 
 if __name__ == "__main__":
     # debug=True restarts the server whenever you save this file. Part 10 will need host="0.0.0.0"
