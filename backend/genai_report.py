@@ -78,6 +78,21 @@ def validate_numbers(text: str, metrics: dict) -> tuple[bool, list[str]]:
     return (len(bad_numbers) == 0, bad_numbers)
 
 
+def _round_metrics(obj, ndigits: int = 2):
+    """Recursively round floats (skipping bools/ints) without mutating `obj`."""
+    if isinstance(obj, bool):
+        return obj
+    if isinstance(obj, float):
+        return round(obj, ndigits) if math.isfinite(obj) else obj
+    if isinstance(obj, dict):
+        return {k: _round_metrics(v, ndigits) for k, v in obj.items()}
+    if isinstance(obj, list):
+        return [_round_metrics(item, ndigits) for item in obj]
+    if isinstance(obj, tuple):
+        return tuple(_round_metrics(item, ndigits) for item in obj)
+    return obj
+
+
 def _call_gemini(prompt: str) -> str:
     """Call Gemini using GEMINI_API_KEY and GEMINI_MODEL from the environment."""
     api_key = os.getenv("GEMINI_API_KEY")
@@ -100,7 +115,8 @@ def generate_report(metrics: dict, _generator=None) -> dict:
     Retries once with the flagged numbers if validation fails.
     """
     call = _generator if _generator is not None else _call_gemini
-    metrics_json = json.dumps(metrics, indent=2, default=str)
+    rounded_metrics = _round_metrics(metrics, ndigits=2)
+    metrics_json = json.dumps(rounded_metrics, indent=2, default=str)
     prompt = (
         "Here is the household energy data in JSON format:\n\n"
         f"{metrics_json}\n\n"
@@ -108,7 +124,7 @@ def generate_report(metrics: dict, _generator=None) -> dict:
     )
 
     text = (call(prompt) or "").strip()
-    is_valid, bad_numbers = validate_numbers(text, metrics)
+    is_valid, bad_numbers = validate_numbers(text, rounded_metrics)
 
     if not is_valid:
         retry_prompt = (
@@ -119,7 +135,7 @@ def generate_report(metrics: dict, _generator=None) -> dict:
             "Rewrite the 3-4 sentence plain-English summary now."
         )
         text = (call(retry_prompt) or "").strip()
-        is_valid, bad_numbers = validate_numbers(text, metrics)
+        is_valid, bad_numbers = validate_numbers(text, rounded_metrics)
 
     return {
         "text": text,

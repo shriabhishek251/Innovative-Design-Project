@@ -1,8 +1,14 @@
 import { AlertTriangle, ShieldCheck } from 'lucide-react'
 
-function formatTimestamp(ts) {
-  if (!ts) return '—'
-  return String(ts).replace('T', ' ')
+function splitTimestamp(ts) {
+  if (!ts) return { date: '—', time: '' }
+  const [date, time = ''] = String(ts).split('T')
+  return { date, time }
+}
+
+function formatMetric(raw) {
+  if (!raw || typeof raw !== 'string') return '—'
+  return raw.replaceAll('_', ' ')
 }
 
 function formatNumber(value, decimals = 2) {
@@ -70,21 +76,22 @@ export default function AnomaliesTable({ data, loading, error }) {
         </div>
       ) : (
         <div className="mt-4 overflow-hidden rounded-xl border border-slate-200/80">
-          <div className="max-h-[360px] overflow-auto">
-            <table className="w-full min-w-[640px] border-collapse text-left text-xs">
-              <thead className="sticky top-0 z-10 border-b border-slate-200 bg-slate-50 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+          <div className="max-h-[360px] overflow-x-auto overflow-y-auto">
+            <table className="w-full min-w-[560px] border-collapse text-left text-xs">
+              <thead className="sticky top-0 z-10 border-b border-slate-200 bg-slate-50 text-[10px] font-semibold uppercase tracking-wide text-slate-500">
                 <tr>
-                  <th className="px-3 py-2.5">Timestamp</th>
-                  <th className="px-3 py-2.5">Metric</th>
-                  <th className="px-3 py-2.5 text-right">Expected</th>
-                  <th className="px-3 py-2.5 text-right">Actual</th>
-                  <th className="px-3 py-2.5 text-right">Deviation</th>
-                  <th className="px-3 py-2.5">Method</th>
-                  <th className="px-3 py-2.5 text-center">Synthetic</th>
+                  <th className="px-2.5 py-2">Timestamp</th>
+                  <th className="px-2.5 py-2">Metric</th>
+                  <th className="px-2.5 py-2 text-right">Expected</th>
+                  <th className="px-2.5 py-2 text-right">Actual</th>
+                  <th className="px-2.5 py-2 text-right">Dev.</th>
+                  <th className="px-2.5 py-2">Method</th>
+                  <th className="px-2.5 py-2 text-center">Source</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 bg-white">
                 {rows.map((row, idx) => {
+                  const { date, time } = splitTimestamp(row?.timestamp)
                   const absDev = Math.abs(Number(row?.deviation_score) || 0)
                   const devClass =
                     absDev >= 5
@@ -98,29 +105,32 @@ export default function AnomaliesTable({ data, loading, error }) {
                       key={row?.anomaly_id ?? `${row?.timestamp}-${idx}`}
                       className="transition-colors hover:bg-slate-50/80"
                     >
-                      <td className="whitespace-nowrap px-3 py-2.5 font-mono text-[11px] text-slate-700 tabular-nums">
-                        {formatTimestamp(row?.timestamp)}
+                      <td className="whitespace-nowrap px-2.5 py-2 font-mono text-[11px] leading-tight text-slate-700 tabular-nums">
+                        <div>{date}</div>
+                        {time && (
+                          <div className="text-[10px] text-slate-400">{time}</div>
+                        )}
                       </td>
-                      <td className="whitespace-nowrap px-3 py-2.5 font-medium text-slate-800">
-                        {row?.metric || '—'}
+                      <td className="max-w-[120px] px-2.5 py-2 text-xs leading-tight font-medium text-slate-800">
+                        {formatMetric(row?.metric)}
                       </td>
-                      <td className="whitespace-nowrap px-3 py-2.5 text-right text-slate-600 tabular-nums">
+                      <td className="whitespace-nowrap px-2.5 py-2 text-right text-xs text-slate-600 tabular-nums">
                         {formatNumber(row?.expected_value)}
                       </td>
-                      <td className="whitespace-nowrap px-3 py-2.5 text-right font-semibold text-slate-900 tabular-nums">
+                      <td className="whitespace-nowrap px-2.5 py-2 text-right text-xs font-semibold text-slate-900 tabular-nums">
                         {formatNumber(row?.actual_value)}
                       </td>
                       <td
-                        className={`whitespace-nowrap px-3 py-2.5 text-right tabular-nums ${devClass}`}
+                        className={`whitespace-nowrap px-2.5 py-2 text-right text-xs tabular-nums ${devClass}`}
                       >
                         {formatNumber(row?.deviation_score)}
                       </td>
-                      <td className="whitespace-nowrap px-3 py-2.5 text-slate-600">
-                        <span className="rounded-md bg-slate-100 px-2 py-0.5 font-mono text-[11px] text-slate-700">
+                      <td className="whitespace-nowrap px-2.5 py-2 text-slate-600">
+                        <span className="inline-flex rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[11px] text-slate-700">
                           {row?.method || '—'}
                         </span>
                       </td>
-                      <td className="whitespace-nowrap px-3 py-2.5 text-center">
+                      <td className="whitespace-nowrap px-2.5 py-2 text-center">
                         {row?.synthetic_flag ? (
                           <span className="inline-flex rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[10px] font-semibold text-amber-800">
                             Synthetic
