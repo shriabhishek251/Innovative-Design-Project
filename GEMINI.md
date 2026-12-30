@@ -177,6 +177,8 @@
 
 ## GenAI Numeric Guardrail Contract
 
+- **Default model**: `GEMINI_MODEL` defaults to `gemini-3.5-flash-lite`.
+
 1. **System prompt rules**:
    - Explicitly forbid calculating, estimating, deriving new totals/averages/percentages, or inventing any numbers.
    - Explicitly forbid ML jargon: `MAPE`, `cluster`, `z-score`, `isolation forest`.

@@ -41,7 +41,7 @@ except ImportError:
 BASE_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 
 DB_URL = os.environ.get("GRIDSIGHT_DB_URL", "postgresql://postgres:postgres@localhost:5432/gridsight")
-engine = create_engine(DB_URL)
+engine = create_engine(DB_URL, pool_pre_ping=True, pool_recycle=300)
 
 
 def load_model(filename, made_by):
@@ -249,7 +249,10 @@ def report():
         "segments": segments_data,
         "anomalies": anomalies_data,
     }
-    result = generate_report(metrics)
+    try:
+        result = generate_report(metrics)
+    except Exception as exc:
+        return jsonify({"error": str(exc)}), 503
 
     predictions = forecast_data.get("predictions") or []
     if predictions:

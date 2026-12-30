@@ -15,7 +15,7 @@ from google import genai
 
 load_dotenv()
 
-GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-2.5-flash")
+GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite")
 
 SYSTEM_PROMPT = """You are a household energy report writer. You will be given a JSON object
 with forecast, segmentation, and anomaly data. Write a short, plain-English summary (3-4 sentences).
