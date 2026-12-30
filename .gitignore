@@ -27,3 +27,4 @@ frontend/dist/
 # Testing & Logs
 .pytest_cache/
 *.log
+dashboard/dist/
